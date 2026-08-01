@@ -5,6 +5,7 @@ import torch
 
 from liger_kernel.ops import LigerAttnResFunction
 from liger_kernel.ops import LigerCrossEntropyFunction
+from liger_kernel.ops import LigerDualGemmSwiGLUFunction
 from liger_kernel.ops import LigerDyTFunction
 from liger_kernel.ops import LigerFusedAddRMSNormFunction
 from liger_kernel.ops import LigerFusedLinearCrossEntropyFunction
@@ -76,6 +77,15 @@ def liger_cross_entropy(
     return CrossEntropyOutput(
         loss=loss, z_loss=z_loss, token_accuracy=token_accuracy, predicted_tokens=predicted_tokens
     )
+
+
+def liger_dual_gemm_swiglu(
+    input,
+    gate_weight,
+    up_weight,
+    gate_multiplier: float = 1.0,
+):
+    return LigerDualGemmSwiGLUFunction.apply(input, gate_weight, up_weight, gate_multiplier)
 
 
 def liger_fused_linear_cross_entropy(

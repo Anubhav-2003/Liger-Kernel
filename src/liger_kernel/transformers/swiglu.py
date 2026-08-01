@@ -3,6 +3,10 @@ import torch.nn as nn
 
 from liger_kernel.ops import LigerFusedMoEFunction
 from liger_kernel.ops import LigerSiLUMulFunction
+from liger_kernel.ops import dual_gemm_swiglu_forward
+
+# Separate GEMMs are faster for the small token counts used during decoding.
+_DUAL_GEMM_MIN_TOKENS = 512
 
 
 class LigerSwiGLUMLP(nn.Module):
@@ -18,6 +22,19 @@ class LigerSwiGLUMLP(nn.Module):
             raise ValueError(f"Activation function {config.hidden_act} not supported.")
 
     def forward(self, x):
+        if (
+            not torch.is_grad_enabled()
+            and not torch.is_autocast_enabled()
+            and x.numel() // x.shape[-1] >= _DUAL_GEMM_MIN_TOKENS
+            and x.is_cuda
+            and torch.version.hip is None
+            and x.dtype in (torch.float16, torch.bfloat16, torch.float32)
+            and self.gate_proj.bias is None
+            and self.up_proj.bias is None
+            and not isinstance(x, torch.distributed.tensor.DTensor)
+        ):
+            hidden_states = dual_gemm_swiglu_forward(x, self.gate_proj.weight, self.up_proj.weight)
+            return self.down_proj(hidden_states)
         return self.down_proj(LigerSiLUMulFunction.apply(self.gate_proj(x), self.up_proj(x)))
 
 
@@ -165,6 +182,24 @@ class LigerFalconH1SwiGLUMLP(nn.Module):
         self.down_multiplier = float(down_multiplier)
 
     def forward(self, x):
+        if (
+            not torch.is_grad_enabled()
+            and not torch.is_autocast_enabled()
+            and x.numel() // x.shape[-1] >= _DUAL_GEMM_MIN_TOKENS
+            and x.is_cuda
+            and torch.version.hip is None
+            and x.dtype in (torch.float16, torch.bfloat16, torch.float32)
+            and self.gate_proj.bias is None
+            and self.up_proj.bias is None
+            and not isinstance(x, torch.distributed.tensor.DTensor)
+        ):
+            hidden_states = dual_gemm_swiglu_forward(
+                x,
+                self.gate_proj.weight,
+                self.up_proj.weight,
+                self.gate_multiplier,
+            )
+            return self.down_proj(hidden_states * self.down_multiplier)
         return self.down_proj(
             LigerSiLUMulFunction.apply(
                 self.gate_proj(x),

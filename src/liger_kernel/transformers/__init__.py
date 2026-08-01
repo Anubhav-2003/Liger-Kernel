@@ -4,6 +4,7 @@ from typing import TYPE_CHECKING
 
 # Always-safe imports (independent of 'transformers')
 from liger_kernel.transformers.cross_entropy import LigerCrossEntropyLoss  # noqa: F401
+from liger_kernel.transformers.dual_gemm_swiglu import LigerDualGemmSwiGLU  # noqa: F401
 from liger_kernel.transformers.dyt import LigerDyT  # noqa: F401
 from liger_kernel.transformers.fused_add_rms_norm import LigerFusedAddRMSNorm  # noqa: F401
 from liger_kernel.transformers.fused_linear_cross_entropy import LigerFusedLinearCrossEntropyLoss  # noqa: F401
@@ -173,6 +174,7 @@ def __getattr__(name: str):
 __all__ = [
     "is_transformers_available",
     "LigerCrossEntropyLoss",
+    "LigerDualGemmSwiGLU",
     "LigerDyT",
     "LigerFusedLinearCrossEntropyLoss",
     "LigerFusedLinearJSD",
